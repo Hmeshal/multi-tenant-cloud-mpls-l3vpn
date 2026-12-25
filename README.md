@@ -1,6 +1,6 @@
 # Multi-Tenant Cloud Provider over MPLS L3VPN
 
-**Meshal Hussain Alossaimi** · Network engineering lab · Two weeks
+**Meshal Hussain Alossaimi**
 
 Two enterprise sites connect to their respective web, database and management servers through a shared MPLS backbone. Each customer has a separate routing table at the provider edge, a dedicated transit VLAN at the data center and three workload VLANs on the same VMware ESXi host.
 
@@ -8,9 +8,7 @@ Two enterprise sites connect to their respective web, database and management se
 
 [![PNETLab topology showing both customer sites, the five-router provider backbone, the Palo Alto firewall pair and the ESXi uplink](diagrams/pnetlab.webp)](diagrams/pnetlab.webp)
 
-[Open the original PNETLab screenshot](diagrams/pnetlab.webp) · [Interface and IP address plan](lab/addressing.md)
-
-The deployed ESXi connection runs from `C-CORE-01 Gi0/2` through `Cloud1 / pnet1` and the VMware Workstation LAN segment `CLOUD-TRUNK` to `vmnic1`. The diagram's VMnet9 and vmnic2 labels refer to an earlier layout. The workload trunk carries VLANs 110, 120, 130, 210, 220 and 230.
+The deployed ESXi connection runs from `C-CORE-01 Gi0/2` through `Cloud1 / pnet1` and the VMware Workstation LAN segment `CLOUD-TRUNK` to `vmnic1`. The workload trunk carries VLANs 110, 120, 130, 210, 220 and 230.
 
 ## Routing and access control
 
@@ -35,6 +33,7 @@ The provider operates AS 65000. OSPF supplies backbone reachability, LDP distrib
 
 | Document | Coverage |
 |---|---|
+| [Interface and IP address plan](lab/addressing.md) | Physical connections, subnets and VLAN assignments |
 | [Network architecture](docs/architecture.md) | Tenant separation, traffic flow and return routing |
 | [Implementation](docs/implementation.md) | Provider transport, VPNv4, ESXi port groups and guest services |
 | [Device configurations](configurations/README.md) | IOS configuration references for 12 routers and switches |
