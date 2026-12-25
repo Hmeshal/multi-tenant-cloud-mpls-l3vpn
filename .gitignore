@@ -1,0 +1,15 @@
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.vmdk
+*.qcow2
+*.iso
+*.ova
+*.ovf
+*.unl
+private/
+raw-configs/
+.DS_Store
+Thumbs.db
