@@ -1,20 +1,27 @@
-# Troubleshooting notes
+# ESXi VLAN tagging
 
-## VLAN tagging during ESXi integration
+## Incident
 
-During an early single-VLAN test, the VM could not reach its gateway. The upstream access port and ESXi port group disagreed on tagging. For that test I used an access port in VLAN 110 with port group VLAN ID 0 so that ESXi sent untagged traffic.
+During a single-VLAN connectivity test, the web VM could not reach its default gateway at 172.16.10.1. The ESXi port group applied an 802.1Q tag while the upstream switch port operated in access mode.
 
-The final design carries six VLANs. C-CORE-01 Gi0/2 is a trunk and the ESXi port groups apply their own VLAN IDs. Applying the earlier workaround to the final setup would remove the intended tags.
+## Resolution
 
-## How to isolate a failed web request
+For the isolated test, C-CORE-01 Gi0/2 was assigned to access VLAN 110 and the ESXi port group VLAN ID was set to 0. ESXi then sent untagged frames, and the switch assigned them to VLAN 110.
 
-| Check | What to look for | Next step |
+The six-VLAN deployment uses a different configuration. Gi0/2 operates as a trunk and each ESXi port group specifies the corresponding VLAN ID.
+
+| Setting | Single-VLAN diagnostic test | Deployed configuration |
 |---|---|---|
-| Source interface | The guest selects its tenant interface for the destination | Disconnect temporary internet adapters and recheck the route |
-| CE routing | The customer's own web prefix is present | Check CE advertisements and imported VPNv4 routes |
-| PE-CLOUD | The VRF has the correct static next hop and site return route | Check VLAN 901 or 902 and the firewall virtual router |
-| Firewall | Correct source and destination zones, action and return traffic | Compare the matching rule with the [policy table](security.md) |
-| ESXi | Port group tag agrees with the allowed trunk VLANs | Check vmnic1, CLOUD-TRUNK and the VM adapter |
-| Server | Service bound to the correct address and port | Compare local listener output with the remote application result |
+| Gi0/2 mode | Access | 802.1Q trunk |
+| Switch VLANs | 110 | 110, 120, 130, 210, 220, 230 |
+| Tenant A web port group ID | 0 | 110 |
+| Frames on the uplink | Untagged | Tagged by ESXi |
 
-A timeout by itself cannot identify the device that stopped the flow. Record the source, destination, protocol and time before correlating logs.
+## Diagnostic procedure
+
+1. Check the VM adapter assignment against the [port group inventory](evidence/groups.png).
+2. Compare the VLAN ID with the allowed list on [C-CORE-01](../configurations/C-CORE-01.cfg).
+3. Verify that Cloud1 and the ESXi adapter share CLOUD-TRUNK in VMware Workstation.
+4. Check the [vSwitch-CLOUD uplink](evidence/uplink.png) and inspect the guest ARP entry for the gateway before tracing routed traffic.
+
+[Project overview](../README.md)

@@ -1,35 +1,46 @@
 # Multi-Tenant Cloud Provider over MPLS L3VPN
 
-I built this two-week lab to answer a practical question. How can two customers reach their own hosted servers through the same provider backbone and ESXi host while keeping their routes and access permissions separate?
+**Meshal Hussain Alossaimi** · Network engineering lab · Two weeks
 
-I used MPLS L3VPN to separate customer routes, Palo Alto firewalls to control traffic between networks, and VLAN-backed ESXi port groups to connect each workload to its tenant network.
+Two enterprise sites connect to their respective web, database and management servers through a shared MPLS backbone. Each customer has a separate routing table at the provider edge, a dedicated transit VLAN at the data center and three workload VLANs on the same VMware ESXi host.
 
-## How a customer reaches the cloud
+## Network topology
 
-![Routing from both sites through the MPLS core to the tenant workloads](diagrams/topology.svg)
+[![PNETLab topology showing both customer sites, the five-router provider backbone, the Palo Alto firewall pair and the ESXi uplink](diagrams/pnetlab.webp)](diagrams/pnetlab.webp)
 
-[Editable draw.io topology](diagrams/topology.drawio) · [Wiring and addressing](lab/addressing.md) · [Device configurations](configurations/README.md)
+[Open the original PNETLab screenshot](diagrams/pnetlab.webp) · [Interface and IP address plan](lab/addressing.md)
 
-This is a logical view. The two transit VLANs pass through a shared transit switch. The firewall pair provides the gateways for both tenants.
+The deployed ESXi connection runs from `C-CORE-01 Gi0/2` through `Cloud1 / pnet1` and the VMware Workstation LAN segment `CLOUD-TRUNK` to `vmnic1`. The diagram's VMnet9 and vmnic2 labels refer to an earlier layout. The workload trunk carries VLANs 110, 120, 130, 210, 220 and 230.
 
-## What I verified
+## Routing and access control
 
-- **Routing.** The PE-CLOUD route tables show each customer's site prefixes and the corresponding cloud networks in separate VRFs.
-- **Access control.** The firewall allowed SSH from Tenant A's management VM to its web and database VMs. It denied SSH initiated by the web VM toward management.
-- **Firewall failover.** Suspending the active firewall triggered a role change. The lab still depends on a single ESXi uplink.
+| Parameter | Customer A | Customer B |
+|---|---|---|
+| Customer AS | 65100 | 65200 |
+| Provider VRF | CUST-A | CUST-B |
+| Route target | 65000:10 | 65000:20 |
+| Cloud transit | VLAN 901 | VLAN 902 |
+| Firewall virtual router | VR-CUST-A | VR-CUST-B |
+| Web, database and management VLANs | 110, 120, 130 | 210, 220, 230 |
 
-[Explore the lab design](docs/architecture.md) · [Inspect the routing and firewall evidence](docs/validation.md)
+The provider operates AS 65000. OSPF supplies backbone reachability, LDP distributes transport labels, and MP-BGP exchanges VPNv4 routes between the provider edge routers. An active/passive Palo Alto pair routes traffic between workload VLANs and enforces each tenant's access rules.
 
-[Implementation guide](docs/implementation.md) · [Security policies](docs/security.md) · [Troubleshooting](docs/troubleshooting.md)
+## Recorded results
+
+- **Routing.** [PE-CLOUD route tables](docs/validation.md) show three customer site prefixes and three static workload routes per VRF.
+- **Access control.** [Firewall logs](docs/validation.md#ssh-policy-enforcement) show permitted SSH sessions from Tenant A's management server to the web and database servers. The firewall denied a new SSH connection from the web server to management.
+- **Failover.** [HA state captures](docs/security.md#firewall-failover) show PA-CLOUD-02 taking the active role when PA-CLOUD-01 was suspended. The preferred role assignment returned after recovery.
+
+## Technical documentation
+
+| Document | Coverage |
+|---|---|
+| [Network architecture](docs/architecture.md) | Tenant separation, traffic flow and return routing |
+| [Implementation](docs/implementation.md) | Provider transport, VPNv4, ESXi port groups and guest services |
+| [Device configurations](configurations/README.md) | IOS configuration references for 12 routers and switches |
+| [Firewall policy](docs/security.md) | Application rules, traffic direction and HA states |
+| [VLAN troubleshooting](docs/troubleshooting.md) | ESXi tagging issue and resolution |
 
 ## Lab environment
 
-I ran PNETLab and nested VMware ESXi as VMs in VMware Workstation on a Windows 11 laptop with an AMD Ryzen 7 processor, 32 GB of RAM and 1 TB of storage. ESXi hosted six Ubuntu servers and two Windows test endpoints.
-
-This repository documents a personal lab. The screenshots are from the lab, and the repository does not include vendor images or complete device configuration backups.
-
-Meshal Hussain Alossaimi
-
-## Repository checks
-
-Run `python tests/check.py` with Python 3 to check links, diagrams and selected configuration values offline. Live device behavior requires the lab.
+VMware Workstation hosted PNETLab and nested ESXi on a Windows 11 system with an AMD Ryzen 7 processor, 32 GB of RAM and 1 TB of storage. ESXi hosted six Ubuntu servers and two Windows test endpoints.

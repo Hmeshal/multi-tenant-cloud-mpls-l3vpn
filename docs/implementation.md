@@ -1,41 +1,51 @@
-# Implementation walkthrough
+# Network and service implementation
 
-Use the [port map](../lab/addressing.md) and [configuration index](../configurations/README.md) together. This walkthrough records the lab build order. The evidence links open captures extracted from my project notes.
+## Provider transport
 
-## 1. Establish the provider transport
+OSPF process 1 advertises five /32 loopbacks and seven /30 backbone links in area 0. P1 formed four adjacencies. PE-A received five replies to five probes sent from 10.255.255.1 to the PE-CLOUD loopback at 10.255.255.5.
 
-I advertised provider loopbacks and point-to-point networks in OSPF area 0. P1 saw all four expected neighbors. A ping sourced from PE-A's loopback reached PE-CLOUD's loopback five times out of five. This established the IP path before testing label forwarding.
+[OSPF neighbors](evidence/ospf-neighbors.png) · [Routes on PE-A](evidence/ospf-routes.png) · [Loopback ping](evidence/loopback.png)
 
-[Neighbors](evidence/ospf-neighbors.png) · [Learned routes](evidence/ospf-routes.png) · [Loopback ping](evidence/loopback.png)
+Each provider router uses Loopback0 as its LDP identifier. MPLS runs on the links between provider routers. Customer access circuits carry IP traffic.
 
-I enabled MPLS on the links between provider routers and used Loopback0 for LDP. On P1, the forwarding table shows label operations and outgoing interfaces. Customer access links carry ordinary IP traffic.
+[LDP neighbors](evidence/ldp.png) · [P1 forwarding labels](evidence/labels.png) · [MPLS interfaces on PE-A](evidence/mpls-interfaces.png)
 
-[LDP neighbors](evidence/ldp.png) · [Label forwarding](evidence/labels.png) · [PE-A interfaces](evidence/mpls-interfaces.png)
+## VPN route exchange
 
-## 2. Exchange tenant routes
+PE-A, PE-B and PE-CLOUD exchange VPNv4 routes over loopback-based MP-BGP sessions. Each peer sends extended communities so the receiving PE can apply the route target import policy.
 
-The CE routers advertise three local subnets each. On PE-A and PE-B the CE-facing interface belongs to the corresponding VRF. The three PE routers exchange VPNv4 routes using loopback sessions and send extended communities.
+| Prefix at PE-CLOUD | Next hop | Route target | VPNv4 entry |
+|---|---|---|---|
+| 192.168.10.0/24 | 10.255.255.1 | 65000:10 | [CUST-A](evidence/rt-a.png) |
+| 192.168.110.0/24 | 10.255.255.4 | 65000:20 | [CUST-B](evidence/rt-b.png) |
 
-For example, PE-CLOUD learns 192.168.10.0/24 with next hop 10.255.255.1 and RT 65000:10. The corresponding B route is 192.168.110.0/24 via 10.255.255.4 with RT 65000:20. In the reverse direction, PE-CLOUD redistributes the three cloud static routes per VRF.
+PE-CLOUD redistributes the three static workload routes in each VRF into BGP. The customer-facing PEs import the corresponding routes and advertise them to the customer routers.
 
-[VRFs](evidence/vrfs.png) · [VPNv4 peers](evidence/vpnv4.png) · [VPNv4 table](evidence/bgp-table.png) · [A route](evidence/rt-a.png) · [B route](evidence/rt-b.png)
+[VRF interfaces](evidence/vrfs.png) · [VPNv4 peers](evidence/vpnv4.png) · [VPNv4 table](evidence/bgp-table.png)
 
-## 3. Trace the intended web path
+## VMware ESXi
 
-For a request from Customer A to 172.16.10.10, CE-A forwards toward PE-A. The PE uses CUST-A to reach PE-CLOUD over the MPLS core. PE-CLOUD forwards the web subnet via 10.10.91.2 on VLAN 901. The active firewall checks the web policy and forwards allowed traffic on VLAN 110. The return path uses the firewall route for 192.168.10.0/24 via 10.10.91.1. See [validation](validation.md) for the limits of the captured application evidence.
+The six port groups on vSwitch-CLOUD assign VLAN tags to traffic from the guest adapters. Two Windows test endpoints share the web port groups with the Ubuntu web servers.
 
-## 4. Attach the ESXi workloads
+| Tier | Tenant A port group | VLAN | Tenant B port group | VLAN |
+|---|---|---|---|---|
+| Web | PG-A-VLAN110 | 110 | PG-B-WEB-210 | 210 |
+| Database | PG-A-DB | 120 | PG-B-DB | 220 |
+| Management | PG-A-MGMT | 130 | PG-B-MGMT | 230 |
 
-The trunk enters vSwitch-CLOUD on vmnic1. I mapped PG-A-VLAN110, PG-A-DB and PG-A-MGMT to VLANs 110, 120 and 130. PG-B-WEB-210, PG-B-DB and PG-B-MGMT use 210, 220 and 230. The web port groups also hosted the Windows test endpoints.
+![ESXi port group membership and VLAN IDs](evidence/groups.png)
 
-[Port groups](evidence/groups.png) · [Single uplink](evidence/uplink.png) · [Eight VMs](evidence/inventory.png)
+[Virtual switch uplink](evidence/uplink.png) · [Virtual machine inventory](evidence/inventory.png)
 
-## 5. Check guest services
+## Guest services
+
+The Ubuntu service records show Nginx, MariaDB and SSH running on their respective VMs. MariaDB listens on the database VLAN address of each tenant.
 
 | Service | Tenant A | Tenant B |
 |---|---|---|
-| Nginx | [Status](evidence/nginx-a.png) | [Status](evidence/nginx-b.png) |
-| MariaDB | [Status](evidence/mariadb-a.png) and [listener](evidence/db-port-a.png) | [Status](evidence/mariadb-b.png) and [listener](evidence/db-port-b.png) |
-| SSH | [Status](evidence/ssh-a.png) | [Status](evidence/ssh-b.png) |
+| Nginx | [Service status](evidence/nginx-a.png) | [Service status](evidence/nginx-b.png) |
+| MariaDB | [Service status](evidence/mariadb-a.png) | [Service status](evidence/mariadb-b.png) |
+| TCP listener | [172.16.20.10:3306](evidence/db-port-a.png) | [172.17.20.10:3306](evidence/db-port-b.png) |
+| SSH | [Service status](evidence/ssh-a.png) | [Service status](evidence/ssh-b.png) |
 
-A listening socket confirms the local service is ready. A separate test from the intended client is needed to demonstrate reachability across the firewall.
+[Routing and firewall verification](validation.md) · [Project overview](../README.md)

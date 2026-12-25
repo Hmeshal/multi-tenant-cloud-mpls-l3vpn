@@ -1,36 +1,41 @@
-# Network design
+# Network architecture
 
-## Provider network
+## Customer routing domains
 
-Each customer edge router peers with its provider edge router over eBGP. Inside AS 65000, OSPF area 0 provides reachability between router loopbacks, LDP distributes transport labels, and MP-BGP exchanges VPNv4 routes between provider edge routers.
+Each customer edge router advertises its three site networks to the local provider edge over eBGP. PE-A and PE-B associate the access circuits with CUST-A and CUST-B respectively. P1 and P2 forward labeled traffic across the provider core. PE-CLOUD terminates both VPNs at the data center.
 
-| Parameter | Customer A | Customer B |
+| Routing parameter | Customer A | Customer B |
 |---|---|---|
-| VRF | CUST-A | CUST-B |
-| Route distinguisher | 65000:10 | 65000:20 |
-| Import and export route target | 65000:10 | 65000:20 |
-| Site user subnet | 192.168.10.0/24 | 192.168.110.0/24 |
+| RD | 65000:10 | 65000:20 |
+| RT for import and export | 65000:10 | 65000:20 |
 | Cloud transit | VLAN 901 · 10.10.91.0/30 | VLAN 902 · 10.10.92.0/30 |
 | Firewall virtual router | VR-CUST-A | VR-CUST-B |
 
-The route distinguisher makes VPNv4 prefixes unique. Each VRF imports routes matching its route target. At the cloud edge, PE-CLOUD uses the firewall's .2 transit address as the next hop for the tenant subnets. The firewall points customer site routes back to .1 on the same transit network.
+The route distinguisher gives each VPNv4 prefix a unique identity. The import route target determines which VPN routes enter each VRF. These values match numerically in this design but serve separate purposes.
+
+## Forward and return paths
+
+For a request from 192.168.10.0/24 to the Tenant A web server, the forwarding path follows four routing decisions.
+
+1. CE-A forwards the web prefix toward PE-A. PE-A looks up the destination in CUST-A and forwards the traffic across the MPLS core toward PE-CLOUD.
+2. PE-CLOUD resolves 172.16.10.0/24 through 10.10.91.2 on VLAN 901.
+3. The active firewall evaluates the connection in VR-CUST-A. Permitted traffic leaves on VLAN 110 and reaches the web VM through the ESXi port group.
+4. The web server sends its reply to 172.16.10.1. The firewall routes 192.168.10.0/24 back through 10.10.91.1. PE-CLOUD uses the BGP route via PE-A.
 
 ## Workload placement
 
-| Role | Tenant A | Tenant B |
+| Service | Tenant A | Tenant B |
 |---|---|---|
-| Nginx web server | VLAN 110 · 172.16.10.10 | VLAN 210 · 172.17.10.10 |
-| MariaDB database | VLAN 120 · 172.16.20.10 | VLAN 220 · 172.17.20.10 |
+| Nginx | VLAN 110 · 172.16.10.10 | VLAN 210 · 172.17.10.10 |
+| MariaDB | VLAN 120 · 172.16.20.10 | VLAN 220 · 172.17.20.10 |
 | SSH management | VLAN 130 · 172.16.30.10 | VLAN 230 · 172.17.30.10 |
 
-Each subnet uses a /24 prefix and the firewall's .1 interface as its gateway. Placing the gateways on the firewall lets me apply access rules when traffic crosses from one tier to another.
+Each workload subnet uses a /24 prefix. The firewall owns the .1 gateway address on each VLAN, so connections between tiers pass through the firewall. The database networks use the APP zones.
 
-## Connecting PNETLab to nested ESXi
+## Virtual switching and redundancy
 
-I connected C-CORE-01 Gi0/2 to Cloud1 (pnet1) in PNETLab. In VMware Workstation, I attached the PNETLab and ESXi VM adapters to the same LAN segment, CLOUD-TRUNK. Inside ESXi, vmnic1 connects that trunk to vSwitch-CLOUD. Each tenant port group supplies its VLAN ID.
+C-CORE-01 Gi0/2 connects to Cloud1 (pnet1) in PNETLab. The PNETLab and ESXi virtual adapters share the CLOUD-TRUNK LAN segment in VMware Workstation. Within ESXi, vmnic1 connects the trunk to vSwitch-CLOUD. Temporary internet adapters used for package installation were disconnected after setup.
 
-I temporarily attached a second interface for internet access during package installation. I disconnected those interfaces after setup. Earlier installation captures may still show the temporary 192.168.201.0/24 network.
+The firewall pair connects to separate core switches. When PA-CLOUD-02 is active, traffic crosses the inter-switch trunk to reach the ESXi uplink on C-CORE-01. The design provides firewall redundancy with a single ESXi host and [one workload uplink](evidence/uplink.png).
 
-## Scope and limitations
-
-The firewall pair protects against a firewall role failure. PE-CLOUD, the transit switch, the ESXi host and its single cloud uplink remain individual failure points. Shared services on VLAN 900 and infrastructure management on VLAN 999 were planned but not implemented. Tenant management VLANs 130 and 230 were implemented.
+[IP addressing and wiring](../lab/addressing.md) · [Project overview](../README.md)

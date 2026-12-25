@@ -1,10 +1,10 @@
 # Wiring and addressing
 
-The [logical diagram](../diagrams/topology.svg) combines each firewall and switching pair. This page identifies individual links. Interface labels follow the lab images.
+[Original PNETLab topology](../diagrams/pnetlab.webp) · [Device configurations](../configurations/README.md)
 
 ## Customer sites
 
-At each site, switch Gi0/0 trunks VLANs 10, 20 and 30 to CE Ethernet0/0. Gi0/1 serves VLAN 10 and Gi0/2 serves VLAN 20. The CE terminates the VLANs on subinterfaces with gateway .1. No dedicated access port for VLAN 30 appears in the switch excerpts.
+At each site, switch Gi0/0 trunks VLANs 10, 20 and 30 to CE Ethernet0/0. Gi0/1 serves VLAN 10 and Gi0/2 serves VLAN 20. The CE terminates the VLANs on subinterfaces with gateway .1.
 
 | Site | Users | Servers | Management | CE e0/1 | PE e0/0 |
 |---|---|---|---|---|---|
@@ -13,7 +13,17 @@ At each site, switch Gi0/0 trunks VLANs 10, 20 and 30 to CE Ethernet0/0. Gi0/1 s
 
 ## Backbone
 
-Loopback0 addresses in device order PE-A, P1, P2, PE-B and PE-CLOUD are 10.255.255.1 through 10.255.255.5, each with a /32 mask. Each link below uses /30.
+Each provider router advertises its Loopback0 address as a /32 in OSPF area 0.
+
+| Device | Loopback0 |
+|---|---|
+| PE-A | 10.255.255.1/32 |
+| P1 | 10.255.255.2/32 |
+| P2 | 10.255.255.3/32 |
+| PE-B | 10.255.255.4/32 |
+| PE-CLOUD | 10.255.255.5/32 |
+
+The seven point-to-point links use /30 masks.
 
 | End 1 | IP | End 2 | IP |
 |---|---|---|---|

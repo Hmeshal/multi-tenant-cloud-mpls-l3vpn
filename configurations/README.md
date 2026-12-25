@@ -1,8 +1,8 @@
 # IOS configuration references
 
-These 12 files reconstruct the configuration commands from the lab notes. Device prompts, repeated static routes and session wrappers were removed. Each file starts in global configuration mode and ends with `end`. They are partial references, not device backups. Review image-specific commands and interface names before reproducing this in an isolated lab. No live replay was performed.
+The 12 files below contain IOS configuration excerpts reconstructed from the recorded CLI commands. Each file groups the commands by device, beginning in global configuration mode. Interface identifiers follow the [lab port map](../lab/addressing.md).
 
-| Role | Devices | What to inspect |
+| Role | Devices | Configuration scope |
 |---|---|---|
 | Customer access | [SW-CUST-A](SW-CUST-A.cfg), [SW-CUST-B](SW-CUST-B.cfg) | Access ports and local trunks |
 | Customer edge | [CE-A](CE-A.cfg), [CE-B](CE-B.cfg) | Subinterfaces and eBGP advertisements |
@@ -12,4 +12,4 @@ These 12 files reconstruct the configuration commands from the lab notes. Device
 | Transit switch | [SW-CLOUD-TRANSIT](SW-CLOUD-TRANSIT.cfg) | VLANs 901 and 902 |
 | Workload switches | [C-CORE-01](C-CORE-01.cfg), [C-CORE-02](C-CORE-02.cfg) | Firewall, inter-switch and ESXi trunks |
 
-The lab redistributes all static routes in each cloud VRF. Review that scope before adding any unrelated static routes. See [firewall design](../docs/security.md) for the PAN-OS settings documented in the screenshots.
+PE-CLOUD uses `redistribute static` under each VRF address family. Each VRF contains three static workload routes. See [firewall design](../docs/security.md) for the PAN-OS settings documented in the screenshots.
