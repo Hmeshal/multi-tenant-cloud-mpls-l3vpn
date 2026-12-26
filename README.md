@@ -4,6 +4,8 @@
 
 Two enterprise sites connect to their respective web, database and management servers through a shared MPLS backbone. Each customer has a separate routing table at the provider edge, a dedicated transit VLAN at the data center and three workload VLANs on the same VMware ESXi host.
 
+[Project report (PDF, 21 pages)](docs/Multi-Tenant-Cloud-MPLS-L3VPN.pdf)
+
 ## Network topology
 
 [![PNETLab topology showing both customer sites, the five-router provider backbone, the Palo Alto firewall pair and the ESXi uplink](diagrams/pnetlab.webp)](diagrams/pnetlab.webp)
